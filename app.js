@@ -25,9 +25,11 @@ const ui = {
   userBadge: document.getElementById("userBadge"),
   modeBadge: document.getElementById("modeBadge"),
   messageBanner: document.getElementById("messageBanner"),
+  authWarning: document.getElementById("authWarning"),
   startButton: document.getElementById("startButton"),
   logoutButton: document.getElementById("logoutButton"),
   exitViewButton: document.getElementById("exitViewButton"),
+  gameNote: document.getElementById("gameNote"),
   gameColumn: document.getElementById("gameColumn"),
   gameFrame: document.getElementById("gameFrame"),
   installButton: document.getElementById("installButton"),
@@ -255,6 +257,46 @@ function isLikelyMobileDevice() {
   return /android|iphone|ipad|ipod/.test(userAgent) || window.matchMedia("(max-width: 820px)").matches;
 }
 
+function isIosDevice() {
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  return /iphone|ipad|ipod/.test(userAgent);
+}
+
+function isMessengerWebView() {
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  return /messenger|fb_iab|fbav|fban/.test(userAgent);
+}
+
+function getChromeIntentUrl(url) {
+  const fallbackUrl = encodeURIComponent(url);
+  const parsed = new URL(url);
+  return `intent://${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallbackUrl};end`;
+}
+
+function getIosChromeUrl(url) {
+  const parsed = new URL(url);
+  const scheme = parsed.protocol === "https:" ? "googlechromes:" : "googlechrome:";
+  return `${scheme}//${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
+function redirectMessengerLinkToChrome() {
+  if (!isMessengerWebView()) {
+    return;
+  }
+
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  if (/android/.test(userAgent)) {
+    const intentUrl = getChromeIntentUrl(window.location.href);
+    window.location.replace(intentUrl);
+    return;
+  }
+
+  if (isIosDevice()) {
+    const chromeUrl = getIosChromeUrl(window.location.href);
+    window.location.replace(chromeUrl);
+  }
+}
+
 function hasRealInstallAction() {
   return Boolean(installState.deferredPrompt) || canSuggestIosInstall();
 }
@@ -441,6 +483,9 @@ function renderAuthMode() {
   ui.registerTab.classList.toggle("is-active", !isLogin);
   ui.authSubmit.textContent = isLogin ? "Log In" : "Create Account";
   ui.passwordInput.autocomplete = isLogin ? "current-password" : "new-password";
+  ui.authWarning.textContent = isLogin
+    ? "Warning: Log in or register before playing so your score is saved on this device."
+    : "Create an account now so your best score is saved locally. Use letters, numbers, or underscore. ";
 }
 
 function renderPlayerCard() {
@@ -514,7 +559,8 @@ function renderControls() {
   }
 
   ui.logoutButton.disabled = !canPlay || state.mode === "playing";
-  ui.exitViewButton.classList.toggle("is-hidden", !viewState.immersive);
+  ui.exitViewButton.classList.toggle("is-hidden", !(viewState.immersive || state.mode === "playing"));
+  ui.gameNote.textContent = "Tap the canvas or press Space / Enter to flap. Avoid pipes and stay between the gaps.";
   ui.scoreValue.textContent = String(game.score);
   renderInstallCta();
 }
@@ -599,7 +645,7 @@ function startGame() {
   enterMobilePlayView();
   resetGame();
   setMode("playing");
-  setMessage("Flap with Space, Enter, click, or tap.", "info");
+  setMessage("Tap anywhere or press Space / Enter to flap. Avoid the pipes and stay between the gaps.", "info");
   renderAll();
   requestAnimationFrame(focusGameArea);
 }
@@ -694,8 +740,15 @@ function handleLaunchShortcut() {
 
 function leavePlayView() {
   exitMobilePlayView();
+  setMessage("Returning to home. Close the app or refresh the page if it remains open.", "info");
   renderAll();
-  setMessage("Exited the full-screen play view.", "info");
+
+  if (isStandaloneMode() && typeof window.close === "function") {
+    window.close();
+    return;
+  }
+
+  window.location.replace(`${window.location.origin}${window.location.pathname}`);
 }
 
 function finishGame() {
@@ -1126,6 +1179,7 @@ if (!storageState.supported) {
 }
 
 handleLaunchShortcut();
+redirectMessengerLinkToChrome();
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {
