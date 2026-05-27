@@ -26,6 +26,10 @@ const ui = {
   modeBadge: document.getElementById("modeBadge"),
   messageBanner: document.getElementById("messageBanner"),
   authWarning: document.getElementById("authWarning"),
+  appCoverOverlay: document.getElementById("appCoverOverlay"),
+  overlayOpenButton: document.getElementById("overlayOpenButton"),
+  overlayContinueButton: document.getElementById("overlayContinueButton"),
+  overlayCloseButton: document.getElementById("overlayCloseButton"),
   startButton: document.getElementById("startButton"),
   logoutButton: document.getElementById("logoutButton"),
   exitViewButton: document.getElementById("exitViewButton"),
@@ -267,20 +271,88 @@ function isMessengerWebView() {
   return /messenger|fb_iab|fbav|fban/.test(userAgent);
 }
 
+function isMessengerWebViewMobile() {
+  return isMessengerWebView() && isLikelyMobileDevice();
+}
+
+function getMessengerActionUrl() {
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  if (/android/.test(userAgent)) {
+    return getChromeIntentUrl(window.location.href);
+  }
+  return window.location.href;
+}
+
 function getChromeIntentUrl(url) {
   const fallbackUrl = encodeURIComponent(url);
   const parsed = new URL(url);
   return `intent://${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallbackUrl};end`;
 }
 
-function getIosChromeUrl(url) {
-  const parsed = new URL(url);
-  const scheme = parsed.protocol === "https:" ? "googlechromes:" : "googlechrome:";
-  return `${scheme}//${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+function showAppCoverOverlay() {
+  if (!ui.appCoverOverlay) {
+    return;
+  }
+
+  if (ui.overlayOpenButton) {
+    ui.overlayOpenButton.textContent = isIosDevice() ? "Open in Safari" : "Open in Chrome";
+  }
+
+  ui.appCoverOverlay.classList.remove("is-hidden");
+  ui.appCoverOverlay.setAttribute("aria-hidden", "false");
+}
+
+function hideAppCoverOverlay() {
+  if (!ui.appCoverOverlay) {
+    return;
+  }
+
+  ui.appCoverOverlay.classList.add("is-hidden");
+  ui.appCoverOverlay.setAttribute("aria-hidden", "true");
+  try {
+    localStorage.setItem("messengerAppOverlayDismissed", "1");
+  } catch {
+    // ignore
+  }
+}
+
+function shouldShowMessengerOverlay() {
+  if (!isMessengerWebViewMobile()) {
+    return false;
+  }
+
+  try {
+    return !Boolean(localStorage.getItem("messengerAppOverlayDismissed"));
+  } catch {
+    return true;
+  }
+}
+
+function handleMessengerOverlay() {
+  if (!shouldShowMessengerOverlay()) {
+    return false;
+  }
+
+  showAppCoverOverlay();
+  return true;
+}
+
+function openMessengerBrowser() {
+  if (isIosDevice()) {
+    window.open(getMessengerActionUrl(), "_blank");
+    return;
+  }
+
+  window.location.replace(getMessengerActionUrl());
 }
 
 function redirectMessengerLinkToChrome() {
   if (!isMessengerWebView()) {
+    return;
+  }
+
+  if (shouldShowMessengerOverlay()) {
+    showAppCoverOverlay();
     return;
   }
 
@@ -1100,6 +1172,15 @@ ui.logoutButton.addEventListener("click", logout);
 ui.exitViewButton.addEventListener("click", leavePlayView);
 ui.installButton.addEventListener("click", handleInstallRequest);
 ui.installBannerButton.addEventListener("click", handleInstallRequest);
+if (ui.overlayOpenButton) {
+  ui.overlayOpenButton.addEventListener("click", openMessengerBrowser);
+}
+if (ui.overlayContinueButton) {
+  ui.overlayContinueButton.addEventListener("click", hideAppCoverOverlay);
+}
+if (ui.overlayCloseButton) {
+  ui.overlayCloseButton.addEventListener("click", hideAppCoverOverlay);
+}
 
 canvas.addEventListener("pointerdown", () => {
   canvas.focus({ preventScroll: true });
@@ -1179,7 +1260,9 @@ if (!storageState.supported) {
 }
 
 handleLaunchShortcut();
-redirectMessengerLinkToChrome();
+if (!handleMessengerOverlay()) {
+  redirectMessengerLinkToChrome();
+}
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {

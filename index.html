@@ -21,6 +21,22 @@
 </head>
 
 <body>
+  <div class="app-cover-overlay is-hidden" id="appCoverOverlay" aria-hidden="true">
+    <div class="app-cover-panel">
+      <button id="overlayCloseButton" class="overlay-close" type="button" aria-label="Close overlay">×</button>
+      <div class="app-cover-icon-shell">
+        <img class="app-cover-icon" src="icons/icon-192.png" alt="Flappy Bird icon">
+      </div>
+      <h2>Continue in Messenger or open in Browser</h2>
+      <p class="app-cover-text">This page works best outside the Messenger webview. Open it in your browser for a
+        smoother, native-like experience, or stay here and continue in Messenger.</p>
+      <div class="app-cover-actions">
+        <button id="overlayOpenButton" class="primary-button" type="button">Open in Browser</button>
+        <button id="overlayContinueButton" class="secondary-button" type="button">Continue Here</button>
+      </div>
+    </div>
+  </div>
+
   <div class="backdrop backdrop-left"></div>
   <div class="backdrop backdrop-right"></div>
   <div class="install-banner is-hidden" id="installBanner" aria-live="polite">
@@ -114,6 +130,10 @@
     </section>
 
     <main class="layout">
+      <section class="card banner-card">
+        <p id="messageBanner" class="message-banner" data-tone="info">Create an account or log in to play.</p>
+      </section>
+
       <section class="game-column" id="gameColumn">
         <div class="card canvas-card">
           <div class="canvas-toolbar">
@@ -150,10 +170,6 @@
             <canvas id="gameCanvas" width="480" height="720" tabindex="0" aria-label="Flappy Bird game area"></canvas>
           </div>
         </div>
-
-        <section class="card banner-card">
-          <p id="messageBanner" class="message-banner" data-tone="info">Create an account or log in to play.</p>
-        </section>
       </section>
 
       <aside class="sidebar">
